@@ -10,7 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="الاندلس">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<!-- PDF invoice rendering is built in; no external library required. -->
+<script src="html2canvas.min.js"></script>
+<script src="jspdf.umd.min.js"></script>
 
 <meta name="claude:search" content="نظام محاسبي وإداري لمصنع مطابخ وأثاث: قيود يومية بالقيد المزدوج، ذمم العملاء والموردين، مخزون خامات بالمتوسط المرجح، تكلفة المشروعات، المصاريف العامة، حسابات الفنيين والعمال والسلف، جدول الصيانة، ميزان المراجعة وقائمة الدخل. يعمل على الهاتف والكمبيوتر.">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -430,7 +431,7 @@ function invoiceView(){
     <p class="muted">التاريخ: ${e.date} · العميل: ${esc(e.pn)} · الإجمالي: ${money(e.amt)}</p>
     <table>${rows}<tr><td>المقاسات التفصيلية</td><td style="white-space:pre-line">${esc(s.dims||'—')}</td></tr></table>
     <p style="color:#d32f2f;font-weight:700;margin-top:12px">${esc(S.set.note??DEFNOTE)}</p>
-    ${finSection(e)}</div></div>${costCard(e)}${woCard(e)}<button class="noprint" onclick="printDoc('invDoc')">طباعة الفاتورة</button> <button class="noprint" onclick="printDoc('invDoc')">حفظ الفاتورة PDF</button> <button class="noprint" onclick="printDoc('woDoc')">طباعة أمر العمل</button> <button class="noprint" onclick="shareInv('${e.id}')">تجهيز الفاتورة PDF للإرسال للزبون</button> <button class="x noprint" onclick="pick(null)">← إغلاق التفاصيل</button>`;
+    ${finSection(e)}</div></div>${costCard(e)}${woCard(e)}<button class="noprint" onclick="printDoc('invDoc')">طباعة الفاتورة</button> <button class="noprint" onclick="printDoc('woDoc')">طباعة أمر العمل</button> <button class="noprint" onclick="shareInv('${e.id}')">إرسال PDF بالواتساب</button> <button class="noprint" onclick="downloadInv('${e.id}')">تحميل PDF</button> <button class="x noprint" onclick="pick(null)">← إغلاق التفاصيل</button>`;
 }
 const LISTS=[['cat','أنواع الخامات'],['unit','وحدات القياس'],['kt','أنواع المطابخ'],['mat','الخامات المستخدمة في المطبخ'],['hd','أنواع المقابض'],['gl','أنواع الزجاج'],['hg','أنواع المفصلات'],['rl','أنواع سكة الدرج'],['exp','بنود المصاريف العامة'],['mnt','أنواع الصيانة'],['wpay','أنواع استحقاق العمال'],['mname','أسماء الخامات'],['acc','الإكسسوارات'],['dcat','بنود تكلفة الفاتورة']];
 function lstView(){
@@ -496,26 +497,10 @@ function bomView(){
 function bomSave(id){const b=S.bom.find(x=>x.id===id);const n=$('bn_'+id).value.trim();if(!n){toast('اكتب اسم المادة');return;}b.n=n;b.cat=$('bc_'+id).value;b.u=$('bu_'+id).value.trim()||b.u;b.q=num($('bq_'+id).value);save();render();toast('تم الحفظ');}
 function bomDel(id){S.bom=S.bom.filter(x=>x.id!==id);armed=null;save();render();toast('تم الحذف');}
 function bomAdd(){const n=$('bnn').value.trim();if(!n){toast('اكتب اسم المادة');return;}S.bom.push({id:uid(),n,cat:$('bcn').value,u:$('bun').value.trim()||'قطعة',q:num($('bqn').value)});save();render();toast('تمت الإضافة');}
-function backupCard(){return `<div class="card"><h3>النسخ الاحتياطي وحفظ البيانات</h3><p class="muted">احفظ تقريرًا واضحًا بصيغة PDF للقراءة والطباعة، واحفظ ملف البيانات التقني JSON لاستعادة جميع بيانات النظام عند الحاجة. يُفضّل الاحتفاظ بالملفين خارج الهاتف أيضًا.</p><button onclick="exportPdfBackup()">حفظ نسخة PDF</button> <button onclick="bkExport()">تنزيل نسخة البيانات التقنية</button><div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><b>استعادة البيانات من ملف JSON</b><p class="muted">اختر ملف النسخة التقنية الذي سبق تنزيله. ستُستبدل البيانات الحالية بعد التأكيد.</p><input id="bk_file" type="file" accept=".json,application/json"><button onclick="armDel('restore',bkImportFile)" style="background:var(--bad)">${armed==='restore'?'تأكيد الاستعادة (يستبدل البيانات الحالية)':'استعادة من ملف JSON'}</button></div></div>`;}
-function downloadBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);}
-function fileDate(){return today();}
-function bkExport(){const data={app:'نظام إدارة مصنع الأندلس',version:2,exportedAt:new Date().toISOString(),data:S};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'});downloadBlob(blob,'الأندلس-نسخة-بيانات-'+fileDate()+'.json');toast('تم تنزيل النسخة التقنية');}
-function pdfTable(headers,rows){return `<table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v==null?'':v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${headers.length}">لا توجد بيانات</td></tr>`}</tbody></table>`;}
-function exportPdfBackup(){
- const win=window.open('','_blank');if(!win){toast('اسمح بفتح نافذة الطباعة ثم أعد المحاولة');return;}
- const parties=S.parties.map(p=>[p.ty==='c'?'عميل':p.ty==='s'?'مورد':'فني / عامل',p.n,p.ph||'',p.ad||'',p.ro||'']);
- const mats=S.mats.map(m=>[m.n,m.cat,m.u,m.q,m.q?r2(m.v/m.q):0,m.v]);
- const entries=S.jr.map(e=>[e.date,e.kind,e.desc,e.pn,e.proj,e.amt,(e.lines||[]).map(l=>`${AN[l.a]||l.a}: مدين ${l.d||0} / دائن ${l.c||0}`).join('؛ ')]);
- const machines=S.mach.map(m=>[m.n,m.last,m.iv||90,dueDays(m).ds]);
- const bom=S.bom.map(b=>[b.n,b.cat,b.u,b.q]);
- const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نسخة احتياطية - الأندلس</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#222;margin:22px;font-size:12px}h1{color:#75451f;font-size:22px;margin-bottom:4px}h2{font-size:15px;color:#75451f;margin:22px 0 8px;border-bottom:1px solid #c9b49d;padding-bottom:5px}.meta{color:#555;margin-bottom:18px}table{width:100%;border-collapse:collapse;margin:7px 0 16px;table-layout:fixed;word-break:break-word}th,td{border:1px solid #ccc;padding:6px;text-align:right;vertical-align:top}th{background:#eee} .note{font-size:10px;color:#666;margin-top:25px}@page{size:A4;margin:12mm} @media print{h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body><h1>${esc(S.set.co||'الأندلس للمطابخ والأثاث')}</h1><div class="meta">تقرير النسخة الاحتياطية · التاريخ: ${fileDate()} · عدد القيود: ${S.jr.length}</div><h2>ملخص الحسابات</h2>${pdfTable(['البيان','القيمة'],[['عدد العملاء والموردين والعمال',S.parties.length],['عدد الخامات',S.mats.length],['عدد القيود اليومية',S.jr.length],['عدد الآلات',S.mach.length],['صافي الربح الحالي',pl().np]])}<h2>الأطراف</h2>${pdfTable(['النوع','الاسم','الهاتف','العنوان','التخصص'],parties)}<h2>المخزون</h2>${pdfTable(['الخامة','النوع','الوحدة','الكمية','متوسط التكلفة','القيمة'],mats)}<h2>دفتر اليومية والقيود</h2>${pdfTable(['التاريخ','النوع','البيان','الطرف','المشروع','المبلغ','تفاصيل القيد'],entries)}<h2>الآلات والصيانة</h2>${pdfTable(['الآلة','آخر صيانة','الفترة بالأيام','الموعد القادم'],machines)}<h2>قائمة مواد الدولاب</h2>${pdfTable(['المادة','التصنيف','الوحدة','الكمية لكل دولاب'],bom)}<h2>بيانات المصنع</h2>${pdfTable(['البيان','القيمة'],[['اسم المصنع',S.set.co||''],['الهواتف',S.set.cph||''],['ملاحظة الفاتورة',S.set.note||'']])}<p class="note">هذا التقرير مخصص للمراجعة والطباعة، ولا يُستخدم لاستعادة البيانات. للاستعادة استخدم ملف JSON التقني.</p><script>window.onload=()=>setTimeout(()=>window.print(),350);<\/script></body></html>`;
- win.document.open();win.document.write(html);win.document.close();
-}
-
+function backupCard(){return `<div class="card"><h3>النسخة الاحتياطية</h3><p class="muted">احفظ نسخة قبل أي تحديث. اضغط إنشاء النسخة، وانسخ النص كاملًا واحفظه في مكان آمن (ملاحظات أو بريد). للاستعادة الصق النص في الخانة السفلية واضغط استعادة.</p><button onclick="bkExport()">إنشاء النسخة</button><textarea id="bk_out" rows="4" placeholder="ستظهر النسخة هنا"></textarea><textarea id="bk_in" rows="4" placeholder="الصق النسخة هنا للاستعادة"></textarea><button onclick="armDel('restore',bkImport)" style="background:var(--bad)">${armed==='restore'?'تأكيد الاستعادة (يستبدل البيانات الحالية)':'استعادة من النسخة'}</button></div>`;}
+function bkExport(){const o=$('bk_out');o.value=JSON.stringify(S);toast('تم إنشاء النسخة، انسخها واحفظها');}
 function ensureData(){S.parties=S.parties||[];S.mats=S.mats||[];S.jr=S.jr||[];S.mach=S.mach||[];S.cons=S.cons||[];S.set=Object.assign({open:false},S.set||{});S.L=S.L||{};for(const k in DEFL){if(!S.L[k])S.L[k]=DEFL[k].slice();}S.bom=S.bom||DEFBOM.map(([n,cat,u,q])=>({id:uid(),n,cat,u,q}));}
-function applyBackupObject(obj){const d=obj&&obj.data?obj.data:obj;if(!d||!Array.isArray(d.jr)||!Array.isArray(d.parties)){toast('ملف النسخة غير صالح أو غير مكتمل');return false;}try{localStorage.setItem(KEY+'-before-restore',JSON.stringify(S));}catch(e){}S=d;ensureData();armed=null;save();render();toast('تمت الاستعادة بنجاح');return true;}
-async function bkImportFile(){const f=$('bk_file')&&$('bk_file').files[0];if(!f){toast('اختر ملف JSON أولًا');return;}try{const obj=JSON.parse(await f.text());applyBackupObject(obj);}catch(e){toast('تعذر قراءة ملف النسخة');}}
-function bkImport(){const t=($('bk_in').value||'').trim();if(!t){toast('الصق النسخة أولًا');return;}try{applyBackupObject(JSON.parse(t));}catch(e){toast('النسخة غير صالحة');}}
+function bkImport(){const t=($('bk_in').value||'').trim();if(!t){toast('الصق النسخة أولًا');return;}let d;try{d=JSON.parse(t);}catch(e){toast('النسخة غير صالحة');return;}if(!d||!Array.isArray(d.jr)||!Array.isArray(d.parties)){toast('النسخة غير صالحة');return;}try{localStorage.setItem(KEY+'-before-restore',JSON.stringify(S));}catch(e){}S=d;ensureData();armed=null;save();render();toast('تمت الاستعادة بنجاح');}
 const GROUPS={
   dash:()=>dash(),
   sale:()=>fcard('sale')+invoiceView()+fcard('rcpt')+listOf(['sale','rcpt'],'الفواتير والتحصيلات'),
@@ -549,90 +534,50 @@ function sendWA(id){
   const cu=P(custOf(e))||{};
   window.open('https://wa.me/'+intl(cu.ph)+'?text='+encodeURIComponent(invSummary(e)),'_blank');
 }
-function pdfBytesFromJpegs(pages){
-  const enc=new TextEncoder(), chunks=[], offsets=[0]; let length=0;
-  const add=b=>{chunks.push(b);length+=b.length;};
-  const str=t=>enc.encode(t);
-  const objects=[];
-  objects.push(str('<< /Type /Catalog /Pages 2 0 R >>'));
-  objects.push(str(`<< /Type /Pages /Kids [${pages.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] /Count ${pages.length} >>`));
-  pages.forEach((pg,i)=>{
-    const pageNo=3+i*3, imageNo=pageNo+1, contentNo=pageNo+2;
-    objects.push(str(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${pg.hpt.toFixed(2)}] /Resources << /XObject << /Im0 ${imageNo} 0 R >> >> /Contents ${contentNo} 0 R >>`));
-    const head=str(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpg.length} >>\nstream\n`);
-    const tail=str('\nendstream');
-    objects.push({binary:true,head,jpg:pg.jpg,tail});
-    const stream=str(`q\n595 0 0 ${pg.hpt.toFixed(2)} 0 0 cm\n/Im0 Do\nQ`);
-    objects.push(str(`<< /Length ${stream.length} >>\nstream\n${new TextDecoder().decode(stream)}\nendstream`));
-  });
-  add(str('%PDF-1.4\n%PDFGEN\n'));
-  objects.forEach((obj,i)=>{
-    offsets.push(length);
-    add(str(`${i+1} 0 obj\n`));
-    if(obj.binary){add(obj.head);add(obj.jpg);add(obj.tail);}else add(obj);
-    add(str('\nendobj\n'));
-  });
-  const xref=length;
-  add(str(`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`));
-  for(let i=1;i<offsets.length;i++)add(str(`${String(offsets[i]).padStart(10,'0')} 00000 n \n`));
-  add(str(`trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`));
-  const out=new Uint8Array(length);let pos=0;for(const c of chunks){out.set(c,pos);pos+=c.length;}return out;
+async function invPdf(id){
+  const e=S.jr.find(x=>x.id===id);if(!e)return null;
+  const src=document.getElementById('invDoc');
+  if(!src||!window.html2canvas||!window.jspdf)throw new Error('مكتبات الملفات غير محملة');
+  toast('جارٍ تجهيز ملف PDF...');
+  const cv=await html2canvas(src,{scale:2,backgroundColor:'#ffffff',ignoreElements:el=>el.classList&&el.classList.contains('noprint')});
+  const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
+  const pw=210,ph=297,m=8,iw=pw-2*m,pageH=ph-2*m;
+  const pxPerMm=cv.width/iw;
+  let y=0,first=true;
+  while(y<cv.height){
+    const sliceH=Math.min(cv.height-y,Math.round(pageH*pxPerMm));
+    const c=document.createElement('canvas');c.width=cv.width;c.height=sliceH;
+    c.getContext('2d').drawImage(cv,0,y,cv.width,sliceH,0,0,cv.width,sliceH);
+    if(!first)pdf.addPage();
+    pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',m,m,iw,sliceH/pxPerMm);
+    first=false;y+=sliceH;
+  }
+  return new File([pdf.output('blob')],'invoice-'+e.id.slice(-6)+'.pdf',{type:'application/pdf'});
 }
-let preparedInvoiceFile=null;
-async function captureInvoiceCanvas(el){
-  // تصوير الفاتورة دون أي مكتبات خارجية، ليعمل أيضاً دون إنترنت.
-  const w=Math.max(el.scrollWidth,el.clientWidth,700), h=Math.max(el.scrollHeight,el.clientHeight);
-  const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
-  const clone=el.cloneNode(true);clone.removeAttribute('id');
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="${w*2}" height="${h*2}" viewBox="0 0 ${w} ${h}"><foreignObject x="0" y="0" width="${w}" height="${h}"><xhtml:div xmlns:xhtml="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px;overflow:hidden;background:#fff;color:#222;direction:rtl;font-family:Tahoma,Arial,sans-serif"><xhtml:style>${css.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</xhtml:style>${clone.outerHTML}</xhtml:div></foreignObject></svg>`;
-  const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}),url=URL.createObjectURL(blob);
-  try{
-    const img=new Image();img.decoding='sync';
-    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('تعذر تجهيز صورة الفاتورة'));img.src=url;});
-    const canvas=document.createElement('canvas');canvas.width=w*2;canvas.height=h*2;
-    const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    return canvas;
-  }finally{URL.revokeObjectURL(url);}
+function downloadInv(id){
+  invPdf(id).then(f=>{
+    if(!f)return;
+    const url=URL.createObjectURL(f);
+    const a=document.createElement('a');a.href=url;a.download=f.name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    toast('تم تحميل ملف PDF');
+  }).catch(()=>toast('تعذر إنشاء ملف PDF'));
 }
 async function shareInv(id){
-  const e=S.jr.find(x=>x.id===id), src=document.getElementById('invDoc');
-  if(!e||!src){toast('تعذر العثور على الفاتورة');return;}
-  const btn=[...document.querySelectorAll('button')].find(b=>b.getAttribute('onclick')===`shareInv('${id}')`);
-  if(btn){btn.disabled=true;btn.textContent='جاري تجهيز PDF...';}
+  const e=S.jr.find(x=>x.id===id);if(!e)return;
   try{
-    const canvas=await captureInvoiceCanvas(src);
-    const pageMax=Math.floor(canvas.width*842/595), pages=[];
-    for(let y=0;y<canvas.height;y+=pageMax){
-      const h=Math.min(pageMax,canvas.height-y), part=document.createElement('canvas');part.width=canvas.width;part.height=h;
-      const ctx=part.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,part.width,part.height);ctx.drawImage(canvas,0,y,canvas.width,h,0,0,canvas.width,h);
-      const data=part.toDataURL('image/jpeg',0.92).split(',')[1], raw=atob(data), jpg=new Uint8Array(raw.length);for(let j=0;j<raw.length;j++)jpg[j]=raw.charCodeAt(j);
-      pages.push({w:part.width,h:part.height,hpt:595*h/part.width*1.4142857,jpg});
+    const file=await invPdf(id);
+    if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'فاتورة '+e.proj,text:invSummary(e)});
+    }else{
+      downloadInv(id);
+      toast('تم تحميل الـPDF، أرسله من واتساب من ملفات الهاتف');
     }
-    const blob=new Blob([pdfBytesFromJpegs(pages)],{type:'application/pdf'});
-    const safe=String(e.proj||'invoice').replace(/[^\u0600-\u06FF\w-]+/g,'_');
-    preparedInvoiceFile=new File([blob],`فاتورة_${safe}.pdf`,{type:'application/pdf'});
-    let shareBtn=document.getElementById('sharePreparedInvoiceBtn');
-    if(!shareBtn){
-      shareBtn=document.createElement('button');shareBtn.id='sharePreparedInvoiceBtn';shareBtn.className='noprint';
-      shareBtn.textContent='إرسال ملف PDF عبر واتساب';
-      shareBtn.onclick=sharePreparedInvoice;
-      if(btn&&btn.parentNode)btn.parentNode.insertBefore(shareBtn,btn.nextSibling);
-    }
-    shareBtn.style.display='inline-block';
-    toast('تم تجهيز الفاتورة كاملة PDF. اضغط الآن «إرسال ملف PDF عبر واتساب»');
-  }catch(err){console.error(err);toast('تعذر تجهيز الفاتورة PDF. راجع تفاصيل الخطأ أو جرّب مرة أخرى');}
-  finally{if(btn){btn.disabled=false;btn.textContent='تجهيز الفاتورة PDF للإرسال للزبون';}}
-}
-function sharePreparedInvoice(){
-  if(!preparedInvoiceFile){toast('جهّز الفاتورة PDF أولاً');return;}
-  if(navigator.share&&navigator.canShare&&navigator.canShare({files:[preparedInvoiceFile]})){
-    navigator.share({files:[preparedInvoiceFile],title:preparedInvoiceFile.name,text:'فاتورة من الأندلس للمطابخ والأثاث'}).catch(err=>{if(err&&err.name!=='AbortError'){console.error(err);toast('تعذرت المشاركة. احفظ PDF ثم أرسله من واتساب');}});
-  }else{
-    const url=URL.createObjectURL(preparedInvoiceFile),a=document.createElement('a');a.href=url;a.download=preparedInvoiceFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    toast('تم تنزيل PDF. افتحه من التنزيلات ثم اختر مشاركة > واتساب');
+  }catch(err){
+    if(err&&err.name!=='AbortError')sendWA(id);
   }
 }
-
 function render(){
   $('tabs').innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
   $('main').innerHTML=GROUPS[tab]();
