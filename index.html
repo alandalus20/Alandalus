@@ -427,7 +427,7 @@ function invoiceView(){
     .map(([a,b])=>`<tr><td>${a}</td><td>${esc(b||'—')}</td></tr>`).join('');
   const cu=P((e.lines.find(l=>l.a===AC.ar&&l.p)||{}).p)||{};
   const phones=(S.set.cph||'').split(/\n|,|،/).map(x=>x.trim()).filter(Boolean);
-  return `<div id="invDoc" class="card" style="padding:0;overflow:hidden"><div style="background:linear-gradient(135deg,#4a2f15,#8a5a2b);color:#fff;padding:20px 16px;border-bottom:4px solid #d09a62"><div style="font-size:24px;font-weight:800;letter-spacing:.5px">${esc(S.set.co||'اسم المصنع')}</div><div style="font-size:12px;opacity:.9;margin-top:4px">مصنع المطابخ والأثاث</div><div style="margin-top:12px;font-size:13px;direction:ltr;text-align:right">${phones.map(x=>`☎ ${esc(x)}`).join(' &nbsp;|&nbsp; ')}</div></div><div style="padding:14px 16px"><h3 style="margin:0 0 6px;color:var(--brand)">فاتورة بيع: ${esc(e.proj)}</h3><p>العميل: <b>${esc(e.pn)}</b> · ${esc(cu.ph||'')} · ${esc(cu.ad||'')}</p>
+  return `<div id="invDoc" class="card" style="padding:0;overflow:hidden"><div style="background:linear-gradient(135deg,#4a2f15,#8a5a2b);color:#fff;padding:20px 16px;border-bottom:4px solid #d09a62"><div style="font-size:24px;font-weight:800">${esc(S.set.co||'اسم المصنع')}</div><div style="font-size:12px;opacity:.9;margin-top:4px">مصنع المطابخ والأثاث</div><div style="margin-top:12px;font-size:13px;direction:ltr;text-align:right">${phones.map(x=>`☎ ${esc(x)}`).join(' &nbsp;|&nbsp; ')}</div></div><div style="padding:14px 16px"><h3 style="margin:0 0 6px;color:var(--brand)">فاتورة بيع: ${esc(e.proj)}</h3><p>العميل: <b>${esc(e.pn)}</b> · ${esc(cu.ph||'')} · ${esc(cu.ad||'')}</p>
     <p class="muted">التاريخ: ${e.date} · العميل: ${esc(e.pn)} · الإجمالي: ${money(e.amt)}</p>
     <table>${rows}<tr><td>المقاسات التفصيلية</td><td style="white-space:pre-line">${esc(s.dims||'—')}</td></tr></table>
     <p style="color:#d32f2f;font-weight:700;margin-top:12px">${esc(S.set.note??DEFNOTE)}</p>
@@ -540,18 +540,10 @@ async function invPdf(id){
   if(!src||!window.html2canvas||!window.jspdf)throw new Error('مكتبات الملفات غير محملة');
   toast('جارٍ تجهيز ملف PDF...');
   const cv=await html2canvas(src,{scale:2,backgroundColor:'#ffffff',ignoreElements:el=>el.classList&&el.classList.contains('noprint')});
-  const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
-  const pw=210,ph=297,m=8,iw=pw-2*m,pageH=ph-2*m;
-  const pxPerMm=cv.width/iw;
-  let y=0,first=true;
-  while(y<cv.height){
-    const sliceH=Math.min(cv.height-y,Math.round(pageH*pxPerMm));
-    const c=document.createElement('canvas');c.width=cv.width;c.height=sliceH;
-    c.getContext('2d').drawImage(cv,0,y,cv.width,sliceH,0,0,cv.width,sliceH);
-    if(!first)pdf.addPage();
-    pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',m,m,iw,sliceH/pxPerMm);
-    first=false;y+=sliceH;
-  }
+  const pw=210,m=8,iw=pw-2*m;
+  const ih=cv.height*iw/cv.width;
+  const pdf=new window.jspdf.jsPDF({unit:'mm',format:[pw,ih+2*m],orientation:'portrait'});
+  pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',m,m,iw,ih);
   return new File([pdf.output('blob')],'invoice-'+e.id.slice(-6)+'.pdf',{type:'application/pdf'});
 }
 function downloadInv(id){
