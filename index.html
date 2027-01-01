@@ -575,7 +575,8 @@ async function shareInv(id){
       toast('تم تحميل الـPDF، أرسله من واتساب من ملفات الهاتف');
     }
   }catch(err){
-    if(err&&err.name!=='AbortError')sendWA(id);
+    if(err&&err.name==='AbortError')return;
+    toast('تعذر إنشاء PDF: '+(err&&err.message?err.message:'خطأ غير معروف')+'. تأكد من رفع كل الملفات إلى GitHub');
   }
 }
 function render(){
