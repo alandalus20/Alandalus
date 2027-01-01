@@ -320,7 +320,7 @@ function reverse(id){
 }
 
 /* ---------- Views ---------- */
-const TABS=[['dash','لوحة التحكم'],['sale','المبيعات'],['buy','المشتريات'],['inv','المخزون'],['exp','المصاريف'],['party','الأطراف'],['wrk','العمال والفنيون'],['mnt','الصيانة'],['rep','التقارير'],['lst','القوائم'],['bom','مواد الدولاب']];
+const TABS=[['dash','لوحة التحكم'],['sale','المبيعات'],['buy','المشتريات'],['inv','المخزون'],['exp','المصاريف'],['party','الأطراف'],['wrk','العمال والفنيون'],['mnt','الصيانة'],['rep','التقارير'],['backup','النسخ الاحتياطي'],['lst','القوائم'],['bom','مواد الدولاب']];
 
 function listOf(kinds,title){
   const es=S.jr.filter(e=>!kinds||kinds.includes(e.kind)).slice().reverse();
@@ -404,7 +404,7 @@ function repView(){
     return `<tr><td>${esc(p)}</td><td class="num">${money(rv)}</td><td class="num">${money(mat)}</td><td class="num">${money(lab)}</td><td class="num ${pf<0?'bad':'ok'}">${money(pf)}</td></tr>`;
   }).join('')||'<tr><td colspan=5 class="muted">لا توجد مشروعات بعد</td></tr>';
   const open=S.set.open?'<p class="muted">تم تسجيل الرصيد الافتتاحي.</p>':fcard('open');
-  return `${coCard()}${backupCard()}${open}
+  return `${coCard()}${open}
   <div class="card"><h3>ميزان المراجعة ${D===C?'<span class="ok">✓ متوازن</span>':'<span class="bad">✗ غير متوازن</span>'}</h3>
     <table><tr><th>الرقم</th><th>الحساب</th><th>مدين</th><th>دائن</th></tr>${tr}
     <tr><th colspan=2>الإجمالي</th><th class="num">${money(D)}</th><th class="num">${money(C)}</th></tr></table></div>
@@ -526,6 +526,7 @@ const GROUPS={
   wrk:()=>workerView(),
   mnt:()=>fcard('mnt')+mntView()+listOf(['mnt'],'سجل الصيانة'),
   rep:()=>repView(),
+  backup:()=>backupCard()+`<div class="card"><h3>ملاحظة مهمة</h3><p class="muted">هذه الأدوات تعمل محليًا على الجهاز ولا تحتاج إلى اتصال بالإنترنت. ملف JSON هو النسخة المستخدمة لاستعادة البيانات، أما PDF فهو تقرير للقراءة والطباعة فقط.</p></div>`,
   lst:()=>lstView(),
   bom:()=>bomView()
 };
