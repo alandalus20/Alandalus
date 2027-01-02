@@ -2,25 +2,68 @@
   "id": "./",
   "name": "الأندلس للمطابخ والأثاث",
   "short_name": "الأندلس",
-  "description": "نظام إدارة مصنع الأندلس",
+  "description": "نظام محاسبي وإداري متكامل لمصنع الأندلس للمطابخ والأثاث — يعمل بدون إنترنت",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#1b1916",
+  "background_color": "#181512",
   "theme_color": "#8a5a2b",
   "icons": [
     {
+      "src": "icon-96.png",
+      "sizes": "96x96",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
       "src": "icon-192.png",
       "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-384.png",
+      "sizes": "384x384",
       "type": "image/png"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "المبيعات والفواتير",
+      "short_name": "المبيعات",
+      "url": "./#sale",
+      "icons": [{ "src": "icon-96.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "المخزون",
+      "short_name": "المخزون",
+      "url": "./#inv",
+      "icons": [{ "src": "icon-96.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "التقارير والنسخ الاحتياطي",
+      "short_name": "التقارير",
+      "url": "./#rep",
+      "icons": [{ "src": "icon-96.png", "sizes": "96x96" }]
     }
   ]
 }
